@@ -26,7 +26,7 @@ macros = {m['macro']: m['value'] for m in template['macros']}
 def check_references():
     assert export['version'] == '7.4'
     assert len(items) == len(template['items']) == 35
-    assert len(triggers) == 19
+    assert len(triggers) == 25
     assert len(graphs) == 6
     ids = re.findall(r'\buuid: ([a-f0-9]+)', raw)
     assert len(ids) == len(set(ids)) and all(uuid.UUID(i).version == 4 for i in ids)
@@ -39,8 +39,12 @@ def check_references():
         if 'valuemap' in item:
             assert item['valuemap']['name'] in maps
     for trigger in triggers:
-        refs = re.findall(r'/([^/]+)/([a-z.]+)', trigger['expression'])
-        assert refs and all(h == template['template'] and k in items for h, k in refs)
+        expressions = [trigger['expression']]
+        if trigger.get('recovery_mode') == 'RECOVERY_EXPRESSION':
+            expressions.append(trigger['recovery_expression'])
+        for expr in expressions:
+            refs = re.findall(r'/([^/]+)/([a-z.]+)', expr)
+            assert refs and all(h == template['template'] and k in items for h, k in refs)
     for graph in graphs.values():
         for series in graph['graph_items']:
             assert series['item']['host'] == template['template']

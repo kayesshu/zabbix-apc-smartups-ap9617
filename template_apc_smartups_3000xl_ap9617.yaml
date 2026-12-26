@@ -195,6 +195,8 @@ zabbix_export:
           triggers:
             - uuid: 3363b7bea42c4435bdddad4144ab384c
               expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)=3 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)=4 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)=5'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)=2'
               name: 'APC XL - Battery low, faulty or absent'
               opdata: 'Current value {ITEM.LASTVALUE1}'
               priority: HIGH
@@ -203,6 +205,17 @@ zabbix_export:
                   value: battery
                 - tag: scope
                   value: performance
+            - uuid: 8a064c5a78e04cafbba5bb226730e33f
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)<2 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)>5'
+              name: 'APC XL - Battery status is unknown or invalid'
+              opdata: 'Reported state {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'The UPS returned Unknown (1) or an unmapped code. Confirm the condition on the card and check UPS communication.'
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: availability
         - uuid: 90227aa97a4744359cb09405da19ac98
           name: 'Internal UPS temperature'
           type: SNMP_AGENT
@@ -567,8 +580,21 @@ zabbix_export:
             - tag: component
               value: output
           triggers:
+            - uuid: 3afdcd38936e4069924d1506b5b78950
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<2 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)>28'
+              name: 'APC XL - Output mode is unknown or invalid'
+              opdata: 'Reported state {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              description: 'The UPS returned Unknown (1) or an unmapped code. Confirm the condition on the card and check UPS communication.'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: availability
             - uuid: 9d6d229d55ba40768179ee6975d132fc
               expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=6 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=9 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=10 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=16'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: '(last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)>=2 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<=28)'
               name: 'APC XL - UPS in bypass'
               opdata: 'Current value {ITEM.LASTVALUE1}'
               priority: HIGH
@@ -579,6 +605,8 @@ zabbix_export:
                   value: performance
             - uuid: 0182e3947cab4d72aff10bce872026bf
               expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=7'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: '(last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)>=2 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<=28)'
               name: 'APC XL - UPS reports output off'
               opdata: 'Current value {ITEM.LASTVALUE1}'
               priority: DISASTER
@@ -589,6 +617,8 @@ zabbix_export:
                   value: performance
             - uuid: 639817583e114d85ae5e4417fc7a2dac
               expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,#2,"eq",3)=2'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: '(last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)>=2 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<=28) and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>3'
               name: 'APC XL - UPS running on battery'
               opdata: 'Current value {ITEM.LASTVALUE1}'
               priority: HIGH
@@ -617,11 +647,13 @@ zabbix_export:
               value: output
           triggers:
             - uuid: 1ddbbf81556e40b09513d6b90da72432
-              expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)>=15 and ((min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)>0 and max(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)<{$APC.OUTPUT.MIN}) or min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)>{$APC.OUTPUT.MAX})'
-              name: 'APC XL - Output voltage outside {$APC.OUTPUT.MIN}–{$APC.OUTPUT.MAX} V (15 samples in 15m)'
+              expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m:now-10m)>0 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m:now-5m)>0 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m)=0 and ((min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)>0 and max(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)<{$APC.OUTPUT.MIN}) or min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)>{$APC.OUTPUT.MAX})'
+              recovery_mode: RECOVERY_EXPRESSION
+              recovery_expression: 'nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage)>={$APC.OUTPUT.MIN} and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage)<={$APC.OUTPUT.MAX}'
+              name: 'APC XL - Output voltage outside {$APC.OUTPUT.MIN}–{$APC.OUTPUT.MAX} V (15m window)'
               opdata: 'Current value {ITEM.LASTVALUE1}'
               priority: HIGH
-              description: 'At least 15 samples in 15 minutes. All must be positive and on the same side of the limits. Zero is checked separately.'
+              description: 'Require a valid reading in each five-minute portion of the last 15 minutes. All readings must be positive and on the same side of the limits. Zero is checked separately.'
               tags:
                 - tag: component
                   value: output
@@ -1093,19 +1125,33 @@ zabbix_export:
             - value: '2'
               newvalue: 'Communication lost'
   triggers:
+    - uuid: ae2e37d13e124d07be7539898872aa63
+      expression: 'nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.communication,5m)=1 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=0'
+      name: 'APC XL - Card-to-UPS communication status unavailable for 5 minutes'
+      priority: WARNING
+      description: 'SNMP uptime is still available. Check the sensor, OID support and discarded samples. Disable this specific trigger on hosts without this measurement.'
+      tags:
+        - tag: component
+          value: card
+        - tag: scope
+          value: availability
     - uuid: c7c1eaad088a40acb327e3b85934d8ed
-      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)>=15 and ((min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)>0 and max(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)<{$APC.INPUT.MIN}) or min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)>{$APC.INPUT.MAX}) and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>3'
-      name: 'APC XL - Input voltage outside {$APC.INPUT.MIN}–{$APC.INPUT.MAX} V (15 samples in 15m)'
+      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m:now-10m)>0 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m:now-5m)>0 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m)=0 and ((min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)>0 and max(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)<{$APC.INPUT.MIN}) or min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)>{$APC.INPUT.MAX}) and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>3'
+      recovery_mode: RECOVERY_EXPRESSION
+      recovery_expression: 'nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage)>={$APC.INPUT.MIN} and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage)<={$APC.INPUT.MAX}'
+      name: 'APC XL - Input voltage outside {$APC.INPUT.MIN}–{$APC.INPUT.MAX} V (15m window)'
       opdata: 'Current value {ITEM.LASTVALUE1}'
       priority: AVERAGE
-      description: 'At least 15 samples in 15 minutes. All must be positive and on the same side of the limits. Zero is checked separately.'
+      description: 'Require a valid reading in each five-minute portion of the last 15 minutes. All readings must be positive and on the same side of the limits. Zero is checked separately.'
       tags:
         - tag: component
           value: input
         - tag: scope
           value: performance
     - uuid: 4d0c127949ed44cb98505724a3d01932
-      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,#2,"eq",0)=2 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,3m)>=2 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>3'
+      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,#2,"eq",0)=2 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,10m)>=2 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>3 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,90s,"eq",3)=0'
+      recovery_mode: RECOVERY_EXPRESSION
+      recovery_expression: '(nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage)>0) or (nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,2m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=3)'
       name: 'APC XL - Input voltage reads zero for two samples'
       opdata: 'Current value {ITEM.LASTVALUE1}'
       priority: WARNING
@@ -1115,6 +1161,16 @@ zabbix_export:
           value: input
         - tag: scope
           value: performance
+    - uuid: 353666846e764155af4d9c30f9e3f029
+      expression: 'nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.temperature,5m)=1 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=0'
+      name: 'APC XL - Internal temperature unavailable for 5 minutes'
+      priority: WARNING
+      description: 'SNMP uptime is still available. Check the sensor, OID support and discarded samples. Disable this specific trigger on hosts without this measurement.'
+      tags:
+        - tag: component
+          value: battery
+        - tag: scope
+          value: availability
     - uuid: b56a6b6fef484744b1c5c6ae3f40ce6e
       expression: '(nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m)=1 or nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m)=1) and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=0'
       name: 'APC XL - Missing or invalid voltage readings for 5 minutes'
@@ -1125,8 +1181,20 @@ zabbix_export:
           value: card
         - tag: scope
           value: availability
+    - uuid: 054da8b3f7c7435f90453e73102491eb
+      expression: 'nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.load,5m)=1 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=0'
+      name: 'APC XL - Output load unavailable for 5 minutes'
+      priority: WARNING
+      description: 'SNMP uptime is still available. Check the sensor, OID support and discarded samples. Disable this specific trigger on hosts without this measurement.'
+      tags:
+        - tag: component
+          value: output
+        - tag: scope
+          value: availability
     - uuid: 59df921bd81b4a2fb9c334514de03477
-      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,#2,"eq",0)=2 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,3m)>=2 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>7'
+      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,#2,"eq",0)=2 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,10m)>=2 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>7 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,90s,"eq",7)=0'
+      recovery_mode: RECOVERY_EXPRESSION
+      recovery_expression: '(nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage)>0) or (nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,2m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=7)'
       name: 'APC XL - Output voltage reads zero for two samples'
       opdata: 'Current value {ITEM.LASTVALUE1}'
       priority: HIGH
@@ -1137,15 +1205,28 @@ zabbix_export:
         - tag: scope
           value: performance
     - uuid: 17668f3d063340bd8de1ca8a89b7df18
-      expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime)<={$APC.RUNTIME.MIN} and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=3 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime,5m)=0'
+      expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime)<={$APC.RUNTIME.MIN} and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=3 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime,2m)=0 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,2m)=0'
+      recovery_mode: RECOVERY_EXPRESSION
+      recovery_expression: 'nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,2m)=0 and ((last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=2 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=4 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=12) or (last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=3 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime,2m)=0 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime)>{$APC.RUNTIME.MIN}))'
       name: 'APC XL - Runtime at or below {$APC.RUNTIME.MIN} seconds on battery'
       opdata: 'Runtime {ITEM.LASTVALUE1}'
       priority: DISASTER
+      description: 'Keep an active incident open through lost telemetry and unknown modes. Recover on fresh online, boost or trim status, or on fresh battery operation with runtime above the threshold.'
       tags:
         - tag: component
           value: battery
         - tag: scope
           value: performance
+    - uuid: 13e2793f1862423298e20d4cb49b3230
+      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,1h:now-15m)>0 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=0 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m)=0 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m)=0 and (count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)<6 or count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)<6 or count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m:now-5m)=0 or count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m:now-10m)=0 or count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m:now-5m)=0 or count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m:now-10m)=0)'
+      name: 'APC XL - Sparse voltage readings in the last 15 minutes'
+      priority: WARNING
+      description: 'After warm-up, either channel has fewer than six readings in 15 minutes or a five-minute portion has no readings. Check polling and discarded samples. Complete signal loss has a separate alarm.'
+      tags:
+        - tag: component
+          value: card
+        - tag: scope
+          value: availability
     - uuid: dc85084645d847ef9cdd2e5950278a9c
       expression: '(nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,5m)=1 or nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime,5m)=1 or nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status,5m)=1) and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=0'
       name: 'APC XL - UPS status or runtime unavailable for 5 minutes'

@@ -8,10 +8,16 @@ Monitor a single-phase Smart-UPS XL through the first-generation APC network man
 | --- | --- |
 | 33 enabled items | Input and output voltage and frequency, load, current, mode, battery health, runtime, internal temperature, transfer limits, last transfer cause, self-test and inventory |
 | 2 optional items | External battery pack count and faulty pack count, if reported by the UPS |
-| 19 triggers | Power, battery, self-test, load, temperature, communication and missing data alerts |
+| 25 triggers | Power, battery, self-test, load, temperature, communication and missing data alerts |
 | 1 dashboard and 6 graphs | Current mode, readings and trends for voltage, frequency, battery charge, load, runtime and temperature |
 
 The template was tested on **Zabbix 7.4.14** with simulated SNMPv1 responses. Confirm the readings on the physical card before relying on alerts.
+
+## Upgrade an existing installation
+
+Import the [updated YAML](template_apc_smartups_3000xl_ap9617.yaml) under **Data collection → Templates → Import**. Enable **Update existing** and **Create new** for triggers and templates. Leave **Delete missing** off. Review the changes, especially any local customizations, and import. Keep the existing host linked. All existing item keys and UUIDs are preserved. No firmware or SNMP interface change is required.
+
+Check for **35 items and 25 triggers** on the template. The six added triggers report unknown output and battery states, sparse voltage data, and missing temperature, load or UPS communication status. Check notification routing for Warning and Average events. Review any alerts that were already open when importing.
 
 ## Install
 
@@ -63,9 +69,26 @@ Override these template macros on the host as needed. The 230 V defaults are mon
 | `{$APC.LOAD.MAX}` | 85% | Five high samples within six minutes. Above 100% also raises an immediate overload alarm |
 | `{$APC.TEMP.MAX}` | 40 °C | Five high internal temperature samples within six minutes |
 
-Voltage is polled once a minute. A range alert requires at least 15 readings in the last 15 minutes, all positive and on the same side of the limits. A normal reading clears it. Two consecutive zero readings have a separate alert. Input zero is expected on battery, and output zero is expected when the UPS reports off. Battery mode itself requires two consecutive 30-second samples. The runtime alarm can fire immediately.
+### What opens and clears an alarm
 
-Negative voltages and values above 400 V are discarded. The template also rejects 255 °C and the missing-runtime value 4294967295. Five minutes without valid voltage data raises a data alert while the card is responding. A missing agent uptime raises a separate SNMP alert. A reported loss of communication between the card and UPS is tracked independently.
+**Low runtime.** The Disaster trigger opens when the UPS reports battery operation and runtime is at or below the threshold. Both readings must be less than two minutes old. Missing runtime or an unknown mode keeps an open incident active. Recovery requires fresh online, boost or trim status, or fresh battery operation with a fresh runtime above the threshold. Two consecutive 30-second battery-mode readings also raise the independent High on-battery alert.
+
+**Unknown states.** Battery status and output mode each raise an Average alert immediately for Unknown (1) or an unmapped numeric code. An unknown reading cannot clear existing battery fault, on-battery, bypass or output-off alerts. The battery fault alert requires a normal reading to recover.
+
+**Voltage.** The template polls every minute. A range alert requires at least one valid reading in each of the three five-minute portions of a rolling 15-minute window. Every value must be positive and on the same side of the limits. This tolerates missed polls. On a new host, the check can qualify once samples span all three portions. An open range alarm requires a fresh in-range reading to close. Two consecutive zero readings within ten minutes, with the most recent less than five minutes old, have a separate alert. Input zero is expected on battery, and output zero is expected when the UPS reports off. Each zero alarm also checks the previous 90 seconds of output mode to allow time for the voltage poll to catch up after recovery.
+
+**Gaps in monitoring.** While SNMP uptime is fresh, the template checks for the following conditions.
+
+| Condition | Alert |
+| --- | --- |
+| A voltage channel has fewer than six readings in 15 minutes or a five-minute portion is empty | Sparse voltage warning after warm-up, once uptime history extends back at least 15 minutes |
+| Either voltage channel has no valid reading in the last five minutes | Missing voltage warning takes precedence over the sparse warning |
+| Temperature, load or card-to-UPS status has no valid reading for five minutes | Separate Warning for each missing measurement |
+| Output mode, battery status or runtime has no valid reading for five minutes | Average alert for unavailable UPS status or runtime |
+
+If uptime itself stops for five minutes, the High SNMP alert handles the outage. A card reporting lost communication with the UPS has its own High alarm. Zabbix evaluates time-based checks periodically, so allow for scheduling delay. If a sensor is permanently unsupported, confirm the raw OID and disable only the relevant missing-data trigger on that host.
+
+Negative voltages and readings above 400 V are discarded. The template also rejects 255 °C and the missing-runtime value 4294967295. Discarded samples do not refresh the measurement.
 
 ## AP9617 firmware
 
@@ -75,15 +98,20 @@ The listing identifies the target package but does not confirm a direct upgrade 
 
 ## Validation
 
-The YAML was imported, linked to a test host and re-exported on Zabbix 7.4.14. A simulated SNMPv1 agent supplied all 33 enabled objects. Extra polls accelerated the voltage tests.
+On Zabbix 7.4.14, the original template was updated in place on a linked test host and re-exported. A simulated SNMPv1 agent supplied the readings. The voltage rules were also tested with timestamped samples on a separate lab host.
 
 | Simulated input | Observed behavior |
 | --- | --- |
 | 207 V input and 253 V output | No range alarm |
-| 206 V input and 254 V output | Both range alarms opened after 15 samples and cleared on return to 230/231 V |
+| 206 V input and 254 V output every two minutes | Both range alerts opened and cleared at 207/253 V |
+| Sparse voltage history | A separate warning opened and cleared when coverage improved |
+| Both states changed to Unknown during a low-runtime incident | Both unknown alerts opened. Battery operation and low runtime stayed active |
+| Runtime, temperature and load absent for more than five minutes on battery | The low-runtime incident stayed open. Three missing-data alerts opened and cleared when normal readings returned |
 | Voltage `-1`, temperature `255`, runtime `4294967295` | Invalid values discarded, previous good samples retained |
 | On battery, input 0 V, runtime 48,000 ticks | Battery and 480-second runtime alerts opened, no input range alarm |
 | Online with repeated 0 V output | Separate zero-output alert opened |
 | Battery fault, replacement flag, failed self-test and 111% load | All four alerts opened and cleared after recovery |
+
+Run `python3 -B -m unittest discover -s tests -v` for offline regression tests of the expressions and recovery rules. The replay covers the numeric histories used here and does not model Zabbix scheduling.
 
 Run `python3 tests/check_template.py` with Python 3 and PyYAML for offline reference, dashboard layout and conversion checks. Supply an optional path to a local PowerNet-MIB file to verify all 33 APC OIDs. The other two OIDs are standard SNMP system objects.
