@@ -1,0 +1,1216 @@
+zabbix_export:
+  version: '7.4'
+  template_groups:
+    - uuid: 3dcd5bbe90534f9e8eb5c2d53756af63
+      name: Templates/Power
+  templates:
+    - uuid: d087def461be479da0ab164272561969
+      template: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+      name: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+      description: 'Single-phase Smart-UPS XL on an AP9617 (NMC1, SUMX). Uses scalar SNMP GETs and the legacy PowerNet-MIB. Set a read-only SNMP interface on the host. Voltage limits default to 230 V ±10%. Check the limits against site requirements. External pack counters are optional.'
+      groups:
+        - name: Templates/Power
+      items:
+        - uuid: db5f64ff2c1e45b1a2d4cae0903f23a0
+          name: 'Faulty external battery packs'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.2.6.0]'
+          key: apc.battery.badpacks
+          delay: 5m
+          history: 30d
+          status: DISABLED
+          description: 'upsAdvBatteryNumOfBadBattPacks. Optional. Some XL units cannot report individual pack health.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '254'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: f36e33c2683947b79c561060859f05b2
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.badpacks)>0'
+              name: 'APC XL - Faulty external battery pack reported'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: HIGH
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: performance
+        - uuid: fa7c2025f3914012a6cb57d0ac5ae525
+          name: 'Battery charge'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.2.1.0]'
+          key: apc.battery.charge
+          history: 30d
+          units: '%'
+          description: 'upsAdvBatteryCapacity. Whole percent. Some devices report zero if unsupported.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: battery
+        - uuid: de4f4d53bc8d40d3bb38af89acb8d654
+          name: 'Time on battery'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.1.2.0]'
+          key: apc.battery.elapsed
+          delay: 30s
+          history: 30d
+          value_type: FLOAT
+          units: s
+          description: upsBasicBatteryTimeOnBattery.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '4294967294'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 1fc08e1a088c4869a21c2d56cefd38fc
+          name: 'Nominal battery voltage'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.2.7.0]'
+          key: apc.battery.nominal
+          delay: 6h
+          history: 30d
+          units: V
+          description: upsAdvBatteryNominalVoltage.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '1'
+                - '200'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 3fc3a718697d4f1ba4f836ac76b4bacb
+          name: 'External battery packs'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.2.5.0]'
+          key: apc.battery.packs
+          delay: 1h
+          history: 30d
+          status: DISABLED
+          description: 'upsAdvBatteryNumOfBattPacks. Optional. Enable only if the card returns a meaningful pack count.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '254'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: battery
+        - uuid: ae3ff59cd626461cbcf83292abebe007
+          name: 'Battery replacement indicator'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.2.4.0]'
+          key: apc.battery.replace
+          delay: 5m
+          history: 30d
+          trends: '0'
+          description: upsAdvBatteryReplaceIndicator.
+          valuemap:
+            name: 'APC battery replacement'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 2b8c4b4c369745dd91f8b678582f132a
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.replace)=2'
+              name: 'APC XL - Battery replacement required'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: AVERAGE
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: performance
+        - uuid: 87562b08281c4a5382e6d4922984c785
+          name: 'Last battery replacement date'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.1.3.0]'
+          key: apc.battery.replaced
+          delay: 6h
+          history: 30d
+          value_type: CHAR
+          description: 'upsBasicBatteryLastReplaceDate. Date recorded in the UPS. Verify after maintenance.'
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 25d970e50b9c40768ef038dfd750359a
+          name: 'Estimated runtime remaining'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.2.3.0]'
+          key: apc.battery.runtime
+          delay: 30s
+          history: 30d
+          value_type: FLOAT
+          units: s
+          description: 'upsAdvBatteryRunTimeRemaining. At the current load. Discards the missing value 4294967295. TimeTicks converted to seconds.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '4294967294'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: battery
+        - uuid: cdcb373cd08242fc92b266f8efefb2b4
+          name: 'Battery status'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.1.1.0]'
+          key: apc.battery.status
+          delay: 30s
+          history: 30d
+          trends: '0'
+          description: upsBasicBatteryStatus.
+          valuemap:
+            name: 'APC battery state'
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 3363b7bea42c4435bdddad4144ab384c
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)=3 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)=4 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status)=5'
+              name: 'APC XL - Battery low, faulty or absent'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: HIGH
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: performance
+        - uuid: 90227aa97a4744359cb09405da19ac98
+          name: 'Internal UPS temperature'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.2.2.0]'
+          key: apc.battery.temperature
+          history: 30d
+          units: °C
+          description: 'upsAdvBatteryTemperature. The UPS measures its internal temperature here. The missing-sensor code 255 is discarded.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '254'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: battery
+          triggers:
+            - uuid: 252678a1561044b291422becebe52d5b
+              expression: 'min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.temperature,#5)>={$APC.TEMP.MAX} and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.temperature,6m)>=5'
+              name: 'APC XL - Internal temperature is high'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: WARNING
+              tags:
+                - tag: component
+                  value: battery
+                - tag: scope
+                  value: performance
+        - uuid: d32beb574bf046b9ac1ea03f54e316c5
+          name: 'Battery bus voltage'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.2.2.8.0]'
+          key: apc.battery.voltage
+          delay: 5m
+          history: 30d
+          units: V
+          description: 'upsAdvBatteryActualVoltage. Whole DC volts. The unsupported value -1 is discarded.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '200'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: battery
+        - uuid: 26bf37d2744b4c51950f6a0528fd52a3
+          name: 'Card communication with UPS'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.8.1.0]'
+          key: apc.card.communication
+          delay: 30s
+          history: 30d
+          trends: '0'
+          description: upsCommStatus.
+          valuemap:
+            name: 'APC UPS communication'
+          tags:
+            - tag: component
+              value: card
+          triggers:
+            - uuid: 183ec3000422450d86abfa30964280e7
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.communication)=2'
+              name: 'APC XL - Card has lost communication with the UPS'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'The agent is reachable but says it cannot talk to the UPS.'
+              tags:
+                - tag: component
+                  value: card
+                - tag: scope
+                  value: availability
+        - uuid: 18be3b6ba6c545da8d6e2db67f7bf877
+          name: 'Card description and firmware'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.1.0]'
+          key: apc.card.description
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: 'sysDescr. Raw agent identity. May include the card serial number and firmware filenames.'
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: card
+        - uuid: d662befa3374406694ac4fbc2ee39144
+          name: 'SNMP agent uptime'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.2.1.1.3.0]'
+          key: apc.card.uptime
+          history: 30d
+          value_type: FLOAT
+          units: s
+          description: 'sysUpTime. Time since the SNMP subsystem started. Wraps after about 497 days.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '4294967294'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: card
+          triggers:
+            - uuid: f36d1b4b59874219baf5e7b27ff7673f
+              expression: 'nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=1'
+              name: 'APC XL - No SNMP uptime data for 5 minutes'
+              priority: HIGH
+              description: 'Check card reachability, SNMP permissions and the Zabbix poller.'
+              tags:
+                - tag: component
+                  value: card
+                - tag: scope
+                  value: availability
+        - uuid: 0a3594e6aada48fbbac4d08dba650ac7
+          name: 'High transfer voltage'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.5.2.2.0]'
+          key: apc.config.high
+          delay: 1h
+          history: 30d
+          units: V
+          description: upsAdvConfigHighTransferVolt.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '1'
+                - '400'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: config
+        - uuid: 4ebea3af317a4772b4abe042123c54d6
+          name: 'Low transfer voltage'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.5.2.3.0]'
+          key: apc.config.low
+          delay: 1h
+          history: 30d
+          units: V
+          description: upsAdvConfigLowTransferVolt.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '1'
+                - '400'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: config
+        - uuid: 7d108dba958d46cb894f2d5c99a292ea
+          name: 'Configured nominal output voltage'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.5.2.1.0]'
+          key: apc.config.rated
+          delay: 1h
+          history: 30d
+          units: V
+          description: upsAdvConfigRatedOutputVoltage.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '1'
+                - '400'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: config
+        - uuid: 3e2e6395a2a9476da906080f8c0da2ae
+          name: 'Configured low battery warning time'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.5.2.8.0]'
+          key: apc.config.reserve
+          delay: 1h
+          history: 30d
+          value_type: FLOAT
+          units: s
+          description: upsAdvConfigLowBatteryRunTime.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '4294967294'
+              error_handler: DISCARD_VALUE
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: config
+        - uuid: a72fbd8a620849258ec2424b738d1098
+          name: 'Input frequency'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.3.2.4.0]'
+          key: apc.input.frequency
+          history: 30d
+          units: Hz
+          description: upsAdvInputFrequency.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: input
+        - uuid: 0b3f4d4602b546409a24038d6029cb0e
+          name: 'Minimum input voltage in the previous minute'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.3.2.3.0]'
+          key: apc.input.minimum
+          history: 30d
+          units: V
+          description: upsAdvInputMinLineVoltage.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '400'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: input
+        - uuid: c576b742fd3f42cbb9f3c03fb94705ad
+          name: 'Maximum input voltage in the previous minute'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.3.2.2.0]'
+          key: apc.input.peak
+          history: 30d
+          units: V
+          description: upsAdvInputMaxLineVoltage.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '400'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: input
+        - uuid: 3be63bb591bf437b8abb7f2a347cfce3
+          name: 'Reason for last transfer to battery'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.3.2.5.0]'
+          key: apc.input.transfer
+          history: 30d
+          trends: '0'
+          description: 'upsAdvInputLineFailCause. Historical reason, not the current output mode.'
+          valuemap:
+            name: 'APC last transfer'
+          tags:
+            - tag: component
+              value: input
+        - uuid: dba57bc20695461d81b256f6ca7216fe
+          name: 'Input voltage'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.3.2.1.0]'
+          key: apc.input.voltage
+          history: 30d
+          units: V
+          description: 'upsAdvInputLineVoltage. Whole AC volts. Zero is retained for outage diagnosis.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '400'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: input
+        - uuid: f8d1976bf9eb42ddae2e8df35cad0c9c
+          name: 'Output current'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.4.2.4.0]'
+          key: apc.output.current
+          history: 30d
+          units: A
+          description: upsAdvOutputCurrent.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: output
+        - uuid: 4edf8d2ce905489cbb3f15b9fd4f9ade
+          name: 'Output frequency'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.4.2.2.0]'
+          key: apc.output.frequency
+          history: 30d
+          units: Hz
+          description: upsAdvOutputFrequency.
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '100'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: output
+        - uuid: ac8640d0bd2d47f98890d00918b2f82f
+          name: 'Output load'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.4.2.3.0]'
+          key: apc.output.load
+          history: 30d
+          units: '%'
+          description: 'upsAdvOutputLoad. Whole percent of rated capacity. Values above 100 can indicate overload.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '250'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: 3f6351a41c4b4b3ca38b2fccfefb5284
+              expression: 'min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.load,#5)>={$APC.LOAD.MAX} and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.load,6m)>=5'
+              name: 'APC XL - Output load is high'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: WARNING
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+            - uuid: 0317ef173a0e46d38b65425e92bd9693
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.load)>100'
+              name: 'APC XL - UPS overload'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: HIGH
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+        - uuid: debbc7206b1f4311b17f00ca6172601c
+          name: 'UPS output mode'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.4.1.1.0]'
+          key: apc.output.status
+          delay: 30s
+          history: 30d
+          trends: '0'
+          description: upsBasicOutputStatus.
+          valuemap:
+            name: 'APC output mode'
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: 9d6d229d55ba40768179ee6975d132fc
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=6 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=9 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=10 or last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=16'
+              name: 'APC XL - UPS in bypass'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: HIGH
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+            - uuid: 0182e3947cab4d72aff10bce872026bf
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=7'
+              name: 'APC XL - UPS reports output off'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: DISASTER
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+            - uuid: 639817583e114d85ae5e4417fc7a2dac
+              expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,#2,"eq",3)=2'
+              name: 'APC XL - UPS running on battery'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'Two consecutive battery-mode readings. Check utility power and available runtime.'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+        - uuid: 97a31759fe524b8a836a40afda099db4
+          name: 'Output voltage'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.4.2.1.0]'
+          key: apc.output.voltage
+          history: 30d
+          units: V
+          description: 'upsAdvOutputVoltage. Whole AC volts. Zero is retained and checked separately.'
+          preprocessing:
+            - type: IN_RANGE
+              parameters:
+                - '0'
+                - '400'
+              error_handler: DISCARD_VALUE
+          tags:
+            - tag: component
+              value: output
+          triggers:
+            - uuid: 1ddbbf81556e40b09513d6b90da72432
+              expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)>=15 and ((min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)>0 and max(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)<{$APC.OUTPUT.MIN}) or min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,15m)>{$APC.OUTPUT.MAX})'
+              name: 'APC XL - Output voltage outside {$APC.OUTPUT.MIN}–{$APC.OUTPUT.MAX} V (15 samples in 15m)'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: HIGH
+              description: 'At least 15 samples in 15 minutes. All must be positive and on the same side of the limits. Zero is checked separately.'
+              tags:
+                - tag: component
+                  value: output
+                - tag: scope
+                  value: performance
+        - uuid: 121bf476c1c6490eaae4bbd046c164d5
+          name: 'Last self-test date'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.7.2.4.0]'
+          key: apc.test.date
+          delay: 1h
+          history: 30d
+          value_type: CHAR
+          description: upsAdvTestLastDiagnosticsDate.
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: test
+        - uuid: 58f481a0f2bf43beb0c6e0d30546f009
+          name: 'Last self-test result'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.7.2.3.0]'
+          key: apc.test.result
+          delay: 5m
+          history: 30d
+          trends: '0'
+          description: upsAdvTestDiagnosticsResults.
+          valuemap:
+            name: 'APC self-test'
+          tags:
+            - tag: component
+              value: test
+          triggers:
+            - uuid: dba321e6258c495b82e135a5c630bf6b
+              expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.test.result)=2'
+              name: 'APC XL - UPS self-test failed'
+              opdata: 'Current value {ITEM.LASTVALUE1}'
+              priority: HIGH
+              tags:
+                - tag: component
+                  value: test
+                - tag: scope
+                  value: performance
+        - uuid: 25b1876462fa4730a5f1dda7d6b9d9e1
+          name: 'UPS firmware revision'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.1.2.1.0]'
+          key: apc.ups.firmware
+          delay: 6h
+          history: 30d
+          value_type: CHAR
+          description: 'upsAdvIdentFirmwareRevision. UPS microprocessor revision. The management card has separate firmware.'
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: ups
+        - uuid: 64e3e88c1c1d41b5915863081464da78
+          name: 'UPS manufacture date'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.1.2.2.0]'
+          key: apc.ups.manufactured
+          delay: 6h
+          history: 30d
+          value_type: CHAR
+          description: upsAdvIdentDateOfManufacture.
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: ups
+        - uuid: 62a0ea6961824ca2b4599122d9814277
+          name: 'UPS model'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.1.1.1.0]'
+          key: apc.ups.model
+          delay: 6h
+          history: 30d
+          value_type: CHAR
+          description: upsBasicIdentModel.
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: ups
+        - uuid: 107606c7e2a44ccbad31fe31eec5320e
+          name: 'UPS name'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.1.1.2.0]'
+          key: apc.ups.name
+          delay: 6h
+          history: 30d
+          value_type: CHAR
+          description: upsBasicIdentName.
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: ups
+        - uuid: 9abaedf60c7641a3a3ebfd2f84603e5b
+          name: 'UPS microprocessor serial number'
+          type: SNMP_AGENT
+          snmp_oid: 'get[1.3.6.1.4.1.318.1.1.1.1.2.3.0]'
+          key: apc.ups.serial
+          delay: 6h
+          history: 30d
+          value_type: CHAR
+          description: 'upsAdvIdentSerialNumber. May differ from the chassis label.'
+          preprocessing:
+            - type: DISCARD_UNCHANGED_HEARTBEAT
+              parameters:
+                - 1d
+          tags:
+            - tag: component
+              value: ups
+      tags:
+        - tag: class
+          value: power
+        - tag: model
+          value: AP9617
+        - tag: target
+          value: apc
+      macros:
+        - macro: '{$APC.INPUT.MAX}'
+          value: '253'
+          description: 'Input upper voltage limit in V. Default is 110% of 230 V.'
+        - macro: '{$APC.INPUT.MIN}'
+          value: '207'
+          description: 'Input lower voltage limit in V. Default is 90% of 230 V.'
+        - macro: '{$APC.LOAD.MAX}'
+          value: '85'
+          description: 'Warn at or above this percentage of rated load over five samples.'
+        - macro: '{$APC.OUTPUT.MAX}'
+          value: '253'
+          description: 'Output upper voltage limit in V. Default is 110% of 230 V.'
+        - macro: '{$APC.OUTPUT.MIN}'
+          value: '207'
+          description: 'Output lower voltage limit in V. Default is 90% of 230 V.'
+        - macro: '{$APC.RUNTIME.MIN}'
+          value: '600'
+          description: 'Remaining runtime in seconds that requires immediate attention while on battery. Allow enough time for shutdown.'
+        - macro: '{$APC.TEMP.MAX}'
+          value: '40'
+          description: 'Warn at or above this internal temperature in degrees Celsius over five samples.'
+      dashboards:
+        - uuid: 725f796b93354c119dc5796e033f9863
+          name: 'APC Smart-UPS XL'
+          pages:
+            - name: 'Power and battery'
+              widgets:
+                - type: item
+                  name: 'Output mode'
+                  width: '12'
+                  height: '4'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        key: apc.output.status
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                - type: graph
+                  name: 'Input and output voltage'
+                  'y': '4'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        name: 'APC XL - Input and output voltage'
+                    - type: STRING
+                      name: reference
+                      value: APCXA
+                - type: graph
+                  name: 'Runtime remaining'
+                  'y': '9'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        name: 'APC XL - Runtime remaining'
+                    - type: STRING
+                      name: reference
+                      value: APCXC
+                - type: graph
+                  name: 'Input and output frequency'
+                  'y': '14'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        name: 'APC XL - Input and output frequency'
+                    - type: STRING
+                      name: reference
+                      value: APCXE
+                - type: item
+                  name: Input
+                  x: '12'
+                  width: '12'
+                  height: '4'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        key: apc.input.voltage
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                - type: item
+                  name: Output
+                  x: '24'
+                  width: '12'
+                  height: '4'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        key: apc.output.voltage
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                - type: item
+                  name: Charge
+                  x: '36'
+                  width: '12'
+                  height: '4'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        key: apc.battery.charge
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                - type: graph
+                  name: 'Battery charge and load'
+                  x: '36'
+                  'y': '4'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        name: 'APC XL - Battery charge and load'
+                    - type: STRING
+                      name: reference
+                      value: APCXB
+                - type: graph
+                  name: 'Internal UPS temperature'
+                  x: '36'
+                  'y': '9'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        name: 'APC XL - Internal UPS temperature'
+                    - type: STRING
+                      name: reference
+                      value: APCXD
+                - type: graph
+                  name: 'Battery bus voltage'
+                  x: '36'
+                  'y': '14'
+                  width: '36'
+                  height: '5'
+                  fields:
+                    - type: GRAPH
+                      name: graphid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        name: 'APC XL - Battery bus voltage'
+                    - type: STRING
+                      name: reference
+                      value: APCXF
+                - type: item
+                  name: 'Runtime left'
+                  x: '48'
+                  width: '12'
+                  height: '4'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        key: apc.battery.runtime
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+                - type: item
+                  name: Load
+                  x: '60'
+                  width: '12'
+                  height: '4'
+                  fields:
+                    - type: INTEGER
+                      name: decimal_places
+                      value: '0'
+                    - type: ITEM
+                      name: itemid.0
+                      value:
+                        host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+                        key: apc.output.load
+                    - type: INTEGER
+                      name: show.0
+                      value: '2'
+      valuemaps:
+        - uuid: 14a62a133ddb4dd3abe14e993b6c48fc
+          name: 'APC battery replacement'
+          mappings:
+            - value: '1'
+              newvalue: 'No replacement indicated'
+            - value: '2'
+              newvalue: 'Replace battery'
+        - uuid: 02e8700a8b344051921aeb06c8e3c7fc
+          name: 'APC battery state'
+          mappings:
+            - value: '1'
+              newvalue: Unknown
+            - value: '2'
+              newvalue: Normal
+            - value: '3'
+              newvalue: Low
+            - value: '4'
+              newvalue: Fault
+            - value: '5'
+              newvalue: Absent
+        - uuid: 84b18ac8129e4a9bb8886fd27ec2d6d2
+          name: 'APC last transfer'
+          mappings:
+            - value: '1'
+              newvalue: 'No transfer'
+            - value: '2'
+              newvalue: 'High line voltage'
+            - value: '3'
+              newvalue: Brownout
+            - value: '4'
+              newvalue: Blackout
+            - value: '5'
+              newvalue: 'Momentary sag'
+            - value: '6'
+              newvalue: 'Deep momentary sag'
+            - value: '7'
+              newvalue: 'Momentary spike'
+            - value: '8'
+              newvalue: 'Large momentary spike'
+            - value: '9'
+              newvalue: Self-test
+            - value: '10'
+              newvalue: 'Rate of voltage change'
+        - uuid: 5c9769ed49a2416d8f16893cb1b8cc77
+          name: 'APC output mode'
+          mappings:
+            - value: '1'
+              newvalue: Unknown
+            - value: '2'
+              newvalue: Online
+            - value: '3'
+              newvalue: 'On battery'
+            - value: '4'
+              newvalue: 'AVR boost'
+            - value: '5'
+              newvalue: 'Timed sleep'
+            - value: '6'
+              newvalue: 'Software bypass'
+            - value: '7'
+              newvalue: 'Off'
+            - value: '8'
+              newvalue: Rebooting
+            - value: '9'
+              newvalue: 'Switched bypass'
+            - value: '10'
+              newvalue: 'Hardware failure bypass'
+            - value: '11'
+              newvalue: 'Sleeping until power returns'
+            - value: '12'
+              newvalue: 'AVR trim'
+            - value: '13'
+              newvalue: 'Eco mode'
+            - value: '14'
+              newvalue: 'Hot standby'
+            - value: '15'
+              newvalue: 'Battery test'
+            - value: '16'
+              newvalue: 'Emergency static bypass'
+            - value: '17'
+              newvalue: 'Static bypass standby'
+            - value: '18'
+              newvalue: 'Power saving'
+            - value: '19'
+              newvalue: 'Spot mode'
+            - value: '20'
+              newvalue: eConversion
+            - value: '21'
+              newvalue: 'Charger spot mode'
+            - value: '22'
+              newvalue: 'Inverter spot mode'
+            - value: '23'
+              newvalue: 'Active load'
+            - value: '24'
+              newvalue: 'Battery discharge spot mode'
+            - value: '25'
+              newvalue: 'Inverter standby'
+            - value: '26'
+              newvalue: 'Charger only'
+            - value: '27'
+              newvalue: 'Distributed energy reserve'
+            - value: '28'
+              newvalue: Self-test
+        - uuid: eb69d7106e504b6ca71f1402c5533e46
+          name: 'APC self-test'
+          mappings:
+            - value: '1'
+              newvalue: Passed
+            - value: '2'
+              newvalue: Failed
+            - value: '3'
+              newvalue: 'Invalid test'
+            - value: '4'
+              newvalue: 'In progress'
+        - uuid: 5ea27441e71f47569268eea7ad7b1214
+          name: 'APC UPS communication'
+          mappings:
+            - value: '1'
+              newvalue: OK
+            - value: '2'
+              newvalue: 'Communication lost'
+  triggers:
+    - uuid: c7c1eaad088a40acb327e3b85934d8ed
+      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)>=15 and ((min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)>0 and max(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)<{$APC.INPUT.MIN}) or min(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,15m)>{$APC.INPUT.MAX}) and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>3'
+      name: 'APC XL - Input voltage outside {$APC.INPUT.MIN}–{$APC.INPUT.MAX} V (15 samples in 15m)'
+      opdata: 'Current value {ITEM.LASTVALUE1}'
+      priority: AVERAGE
+      description: 'At least 15 samples in 15 minutes. All must be positive and on the same side of the limits. Zero is checked separately.'
+      tags:
+        - tag: component
+          value: input
+        - tag: scope
+          value: performance
+    - uuid: 4d0c127949ed44cb98505724a3d01932
+      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,#2,"eq",0)=2 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,3m)>=2 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>3'
+      name: 'APC XL - Input voltage reads zero for two samples'
+      opdata: 'Current value {ITEM.LASTVALUE1}'
+      priority: WARNING
+      description: 'Check actual voltage and the card data. Suppressed when the UPS reports battery operation.'
+      tags:
+        - tag: component
+          value: input
+        - tag: scope
+          value: performance
+    - uuid: b56a6b6fef484744b1c5c6ae3f40ce6e
+      expression: '(nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.input.voltage,5m)=1 or nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,5m)=1) and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=0'
+      name: 'APC XL - Missing or invalid voltage readings for 5 minutes'
+      priority: WARNING
+      description: 'Check the raw voltage scalars and preprocessing. Negative readings and readings above 400 V are discarded.'
+      tags:
+        - tag: component
+          value: card
+        - tag: scope
+          value: availability
+    - uuid: 59df921bd81b4a2fb9c334514de03477
+      expression: 'count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,#2,"eq",0)=2 and count(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.voltage,3m)>=2 and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)<>7'
+      name: 'APC XL - Output voltage reads zero for two samples'
+      opdata: 'Current value {ITEM.LASTVALUE1}'
+      priority: HIGH
+      description: 'Check actual voltage and the card data. Suppressed when the UPS reports output off.'
+      tags:
+        - tag: component
+          value: output
+        - tag: scope
+          value: performance
+    - uuid: 17668f3d063340bd8de1ca8a89b7df18
+      expression: 'last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime)<={$APC.RUNTIME.MIN} and last(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status)=3 and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime,5m)=0'
+      name: 'APC XL - Runtime at or below {$APC.RUNTIME.MIN} seconds on battery'
+      opdata: 'Runtime {ITEM.LASTVALUE1}'
+      priority: DISASTER
+      tags:
+        - tag: component
+          value: battery
+        - tag: scope
+          value: performance
+    - uuid: dc85084645d847ef9cdd2e5950278a9c
+      expression: '(nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.output.status,5m)=1 or nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.runtime,5m)=1 or nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.battery.status,5m)=1) and nodata(/APC Smart-UPS 3000 XL AP9617 by SNMP/apc.card.uptime,5m)=0'
+      name: 'APC XL - UPS status or runtime unavailable for 5 minutes'
+      priority: AVERAGE
+      description: 'The card responds. Check support for the three PowerNet scalars and the card-to-UPS connection.'
+      tags:
+        - tag: component
+          value: card
+        - tag: scope
+          value: availability
+  graphs:
+    - uuid: a371a2d2450d4d1284f9adfa1238a945
+      name: 'APC XL - Battery bus voltage'
+      graph_items:
+        - color: 1769AA
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.battery.voltage
+    - uuid: bf89c0b835bf4a91906bb0f65334c4b6
+      name: 'APC XL - Battery charge and load'
+      graph_items:
+        - color: 1769AA
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.battery.charge
+        - sortorder: '1'
+          color: D97706
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.output.load
+    - uuid: 8c6c3a81b52147c4944ee39d30652a52
+      name: 'APC XL - Input and output frequency'
+      graph_items:
+        - color: 1769AA
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.input.frequency
+        - sortorder: '1'
+          color: D97706
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.output.frequency
+    - uuid: c74ef20dbbba4e03bfbe8a563f9dd28b
+      name: 'APC XL - Input and output voltage'
+      graph_items:
+        - color: 1769AA
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.input.voltage
+        - sortorder: '1'
+          color: D97706
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.output.voltage
+    - uuid: 2860a386aa744fb8af9e458cb7b37f9a
+      name: 'APC XL - Internal UPS temperature'
+      graph_items:
+        - color: 1769AA
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.battery.temperature
+    - uuid: 66f1a005ebd8480c8a4f81a84df85579
+      name: 'APC XL - Runtime remaining'
+      graph_items:
+        - color: 1769AA
+          item:
+            host: 'APC Smart-UPS 3000 XL AP9617 by SNMP'
+            key: apc.battery.runtime
